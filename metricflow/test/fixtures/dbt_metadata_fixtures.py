@@ -9,9 +9,12 @@ def dbt_metric_json() -> Dict[str, Any]:  # type: ignore[misc]
     """JSON representing a simple dbt metadata API MetricNode"""
 
     return {
-        "name": "cats",
+        "name": "domesticated_cats",
+        "dimensions": ["breed", "origin", "max_age"],
+        "timestamp": "created_at",
+        "filters": [{"field": "domesticated", "operation": "=", "value": "true"}],
         "model": {
-            "name": "cats_source",
+            "name": "cats",
             "description": "So many cats, all the cats",
             "schema": "animals",
             "database": "earth_data",
