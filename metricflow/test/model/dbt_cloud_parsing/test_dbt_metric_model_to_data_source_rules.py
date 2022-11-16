@@ -1,13 +1,33 @@
 from typing import Tuple
 
 from dbt_metadata_client.dbt_metadata_api_schema import MetricNode
+from metricflow.model.dbt_transformer import DbtTransformer
 from metricflow.model.dbt_transformations.dbt_metric_model_to_data_source_rules import (
     DbtMapToDataSourceName,
     DbtMapToDataSourceDescription,
     DbtMapDataSourceSqlTable,
     DbtMapToDataSourceDbtModel,
 )
-from metricflow.model.dbt_transformations.dbt_transform_rule import DbtTransformedObjects
+from metricflow.model.dbt_transformations.dbt_metric_to_metrics_rules import CALC_METHOD_TO_METRIC_TYPE
+from metricflow.model.dbt_transformations.dbt_transform_rule import DbtTransformedObjects, DbtTransformRule
+from metricflow.model.objects.metric import MetricType
+
+
+def test_dbt_metric_model_to_data_source_rules_skip_derived_metrics(  # noqa: D
+    dbt_metrics: Tuple[MetricNode, ...]
+) -> None:
+    derived_metrics = tuple(dbt_metric for dbt_metric in dbt_metrics if dbt_metric.calculation_method == "derived")
+    rules: Tuple[DbtTransformRule, ...] = (
+        DbtMapToDataSourceName(),
+        DbtMapToDataSourceDescription(),
+        DbtMapDataSourceSqlTable(),
+        DbtMapToDataSourceDbtModel(),
+    )
+    transformer = DbtTransformer(rules=rules)
+    result = transformer.transform(dbt_metrics=derived_metrics)
+    assert (
+        len(result.transformed_objects.data_sources.keys()) == 0
+    ), "Derived dbt metrics created data sources, and they shouldn't"
 
 
 def test_dbt_map_to_data_source_name(dbt_metrics: Tuple[MetricNode, ...]) -> None:  # noqa: D
@@ -17,9 +37,10 @@ def test_dbt_map_to_data_source_name(dbt_metrics: Tuple[MetricNode, ...]) -> Non
         not issues.has_blocking_issues
     ), f"DbtMapToDataSourceName raised issues went it shouldn't: {issues.to_pretty_json()}"
     for dbt_metric in dbt_metrics:
-        assert (
-            objects.data_sources[dbt_metric.model.name].get("name") is not None
-        ), "Expected data source to have name, got `None`"
+        if CALC_METHOD_TO_METRIC_TYPE[dbt_metric.calculation_method] != MetricType.DERIVED:
+            assert (
+                objects.data_sources[dbt_metric.model.name].get("name") is not None
+            ), "Expected data source to have name, got `None`"
 
 
 def test_dbt_map_to_data_source_name_missing_model_name(dbt_metrics: Tuple[MetricNode, ...]) -> None:  # noqa: D
@@ -40,9 +61,10 @@ def test_dbt_map_to_data_source_description(dbt_metrics: Tuple[MetricNode, ...])
         not issues.has_blocking_issues
     ), f"DbtMapToDataSourceDescription raised issues went it shouldn't: {issues.to_pretty_json()}"
     for dbt_metric in dbt_metrics:
-        assert (
-            objects.data_sources[dbt_metric.model.name]["description"] == dbt_metric.model.description
-        ), f"Got description `{objects.data_sources[dbt_metric.model.name]['description']}`, but expected `{dbt_metric.model.description}`"
+        if CALC_METHOD_TO_METRIC_TYPE[dbt_metric.calculation_method] != MetricType.DERIVED:
+            assert (
+                objects.data_sources[dbt_metric.model.name]["description"] == dbt_metric.model.description
+            ), f"Got description `{objects.data_sources[dbt_metric.model.name]['description']}`, but expected `{dbt_metric.model.description}`"
 
 
 def test_dbt_map_to_data_source_description_can_be_optional(dbt_metrics: Tuple[MetricNode, ...]) -> None:  # noqa: D
@@ -63,10 +85,11 @@ def test_dbt_map_data_source_sql_table(dbt_metrics: Tuple[MetricNode, ...]) -> N
         not issues.has_blocking_issues
     ), f"DbtMapToDataSourceSqlTable raised issues went it shouldn't have: {issues.to_pretty_json()}"
     for dbt_metric in dbt_metrics:
-        assert (
-            objects.data_sources[dbt_metric.model.name]["sql_table"]
-            == f"{dbt_metric.model.database}.{dbt_metric.model.schema}.{dbt_metric.model.name}"
-        )
+        if CALC_METHOD_TO_METRIC_TYPE[dbt_metric.calculation_method] != MetricType.DERIVED:
+            assert (
+                objects.data_sources[dbt_metric.model.name]["sql_table"]
+                == f"{dbt_metric.model.database}.{dbt_metric.model.schema}.{dbt_metric.model.name}"
+            )
 
 
 def test_dbt_map_data_source_sql_table_issues_when_missing_name(dbt_metrics: Tuple[MetricNode, ...]) -> None:  # noqa: D
@@ -114,10 +137,11 @@ def test_dbt_map_to_data_source_dbt_model(dbt_metrics: Tuple[MetricNode, ...]) -
         not issues.has_blocking_issues
     ), f"DbtMapToDataSourceDbtModel raised issues went it shouldn't have: {issues.to_pretty_json()}"
     for dbt_metric in dbt_metrics:
-        assert (
-            objects.data_sources[dbt_metric.model.name]["dbt_model"]
-            == f"{dbt_metric.model.database}.{dbt_metric.model.schema}.{dbt_metric.model.name}"
-        )
+        if CALC_METHOD_TO_METRIC_TYPE[dbt_metric.calculation_method] != MetricType.DERIVED:
+            assert (
+                objects.data_sources[dbt_metric.model.name]["dbt_model"]
+                == f"{dbt_metric.model.database}.{dbt_metric.model.schema}.{dbt_metric.model.name}"
+            )
 
 
 def test_dbt_map_to_data_source_dbt_model_issues_when_missing_name(  # noqa: D
