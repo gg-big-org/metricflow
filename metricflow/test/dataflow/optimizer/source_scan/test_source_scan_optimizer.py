@@ -23,7 +23,7 @@ from metricflow.time.time_granularity import TimeGranularity
 logger = logging.getLogger(__name__)
 
 
-def test_optimize_two_metrics_from_same_data_source(  # noqa: D
+def test_optimize_metrics_from_same_data_source(  # noqa: D
     request: FixtureRequest,
     mf_test_session_state: MetricFlowTestSessionState,
     dataflow_plan_builder: DataflowPlanBuilder[DataSourceDataSet],
@@ -54,7 +54,47 @@ def test_optimize_two_metrics_from_same_data_source(  # noqa: D
     optimizer = SourceScanOptimizer[DataSourceDataSet]()
     optimized_dataflow_plan = optimizer.optimize(dataflow_plan)
 
-    logger.error(f"dag id is {optimized_dataflow_plan.dag_id}")
+    assert_plan_snapshot_text_equal(
+        request=request,
+        mf_test_session_state=mf_test_session_state,
+        plan=optimized_dataflow_plan,
+        plan_snapshot_text=dataflow_plan_as_text(optimized_dataflow_plan),
+    )
+
+    display_graph_if_requested(
+        request=request,
+        mf_test_session_state=mf_test_session_state,
+        dag_graph=optimized_dataflow_plan,
+    )
+
+
+def test_optimize_metrics_from_different_data_sources(  # noqa: D
+    request: FixtureRequest,
+    mf_test_session_state: MetricFlowTestSessionState,
+    dataflow_plan_builder: DataflowPlanBuilder[DataSourceDataSet],
+) -> None:
+    dataflow_plan = dataflow_plan_builder.build_plan(
+        MetricFlowQuerySpec(
+            metric_specs=(MetricSpec(element_name="bookings"), MetricSpec(element_name="listings")),
+            dimension_specs=(DataSet.metric_time_dimension_spec(TimeGranularity.DAY),),
+        )
+    )
+
+    assert_plan_snapshot_text_equal(
+        request=request,
+        mf_test_session_state=mf_test_session_state,
+        plan=dataflow_plan,
+        plan_snapshot_text=dataflow_plan_as_text(dataflow_plan),
+    )
+
+    display_graph_if_requested(
+        request=request,
+        mf_test_session_state=mf_test_session_state,
+        dag_graph=dataflow_plan,
+    )
+
+    optimizer = SourceScanOptimizer[DataSourceDataSet]()
+    optimized_dataflow_plan = optimizer.optimize(dataflow_plan)
 
     assert_plan_snapshot_text_equal(
         request=request,
