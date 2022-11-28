@@ -321,7 +321,20 @@ class JoinToBaseOutputNode(Generic[SourceDataSetT], BaseOutput[SourceDataSetT]):
         ]
 
     def functionally_identical(self, other_node: DataflowPlanNode[SourceDataSetT]) -> bool:  # noqa: D
-        return isinstance(other_node, self.__class__) and other_node.join_targets == self.join_targets
+        if not isinstance(other_node, self.__class__) or len(self.join_targets) != len(other_node.join_targets):
+            return False
+
+        for i in range(len(self.join_targets)):
+            if (
+                self.join_targets[i].join_on_identifier != other_node.join_targets[i].join_on_identifier
+                or self.join_targets[i].join_on_partition_dimensions
+                != other_node.join_targets[i].join_on_partition_dimensions
+                or self.join_targets[i].join_on_partition_time_dimensions
+                != other_node.join_targets[i].join_on_partition_time_dimensions
+                or self.join_targets[i].validity_window != other_node.join_targets[i].validity_window
+            ):
+                return False
+        return True
 
     def with_new_parents(  # noqa: D
         self, new_parent_nodes: Sequence[BaseOutput[SourceDataSetT]]
