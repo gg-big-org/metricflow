@@ -165,6 +165,7 @@ def assert_snapshot_text_equal(
         # Create parent directory for the plan text files.
         os.makedirs(os.path.dirname(file_path), exist_ok=True)
         with open(file_path, "w") as snapshot_text_file:
+            logger.error(f"File path is {file_path}")
             snapshot_text_file.write(snapshot_text)
             # Add a new line at the end of the file so that PRSs don't show the "no newline" symbol on Github.
             snapshot_text_file.write("\n")

@@ -1237,5 +1237,5 @@ class DataflowPlan(Generic[SourceDataSetT], MetricFlowDag[SinkOutput[SourceDataS
 
     @property
     def sink_output_node(self) -> SinkOutput[SourceDataSetT]:  # noqa: D
-        assert len(self._sink_output_nodes) == 1
+        assert len(self._sink_output_nodes) == 1, f"Only 1 sink node supported. Got: {self._sink_output_nodes}"
         return self._sink_output_nodes[0]

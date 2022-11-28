@@ -6,10 +6,11 @@ from metricflow.dataflow.dataflow_plan import (
     DataflowPlan,
     WriteToResultDataframeNode,
     BaseOutput,
-    SourceDataSetT, FilterElementsNode,
+    SourceDataSetT,
+    FilterElementsNode,
 )
 from metricflow.dataflow.dataflow_plan_to_text import dataflow_plan_as_text
-from metricflow.dataflow.optimizer.source_scan.cmn_parents_combiner import (
+from metricflow.dataflow.optimizer.source_scan.cm_branch_combiner import (
     ComputeMetricsBranchCombiner,
     ComputeMetricsBranchCombinerResult,
 )
@@ -64,15 +65,9 @@ def test_filter_combination(  # noqa: D
     """Tests combining a single node."""
 
     source0 = consistent_id_object_repository.simple_model_read_nodes["bookings_source"]
-    filter0 = FilterElementsNode(
-        parent_node=source0,
-        include_specs=(MeasureSpec(element_name="bookings"),)
-    )
+    filter0 = FilterElementsNode(parent_node=source0, include_specs=(MeasureSpec(element_name="bookings"),))
     source1 = consistent_id_object_repository.simple_model_read_nodes["bookings_source"]
-    filter1 = FilterElementsNode(
-        parent_node=source1,
-        include_specs=(MeasureSpec(element_name="booking_value"),)
-    )
+    filter1 = FilterElementsNode(parent_node=source1, include_specs=(MeasureSpec(element_name="booking_value"),))
     combiner = ComputeMetricsBranchCombiner(filter0)
 
     result: ComputeMetricsBranchCombinerResult = filter1.accept(combiner)

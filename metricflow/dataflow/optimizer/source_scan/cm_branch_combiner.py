@@ -23,7 +23,7 @@ from metricflow.dataflow.dataflow_plan import (
     JoinToBaseOutputNode,
     ReadSqlSourceNode,
     BaseOutput,
-    DataflowPlanNode, SinkOutput,
+    DataflowPlanNode,
 )
 
 logger = logging.getLogger(__name__)
@@ -38,7 +38,7 @@ class ComputeMetricsBranchCombinerResult(Generic[SourceDataSetT]):  # noqa: D
     def combined(self) -> bool:
         """Returns true if this result indicates that the branch could be combined."""
         return self.combined_branch is not None
-    
+
     @property
     def checked_combined_branch(self) -> BaseOutput[SourceDataSetT]:  # noqa: D
         assert self.combined_branch is not None
@@ -84,8 +84,7 @@ class ComputeMetricsBranchCombiner(
 
         # To keep the type checker happy, create a new list of that contains the non-None parents given the check above.
         new_parent_nodes: Tuple[BaseOutput[SourceDataSetT], ...] = tuple(
-            result.combined_branch for result in results_of_visiting_parent_nodes
-            if result.combined_branch is not None
+            result.combined_branch for result in results_of_visiting_parent_nodes if result.combined_branch is not None
         )
 
         # If the parent nodes were combined, and the left node is the same as the right node, then the left and right
@@ -207,171 +206,3 @@ class ComputeMetricsBranchCombiner(
         self, node: MetricTimeDimensionTransformNode[SourceDataSetT]
     ) -> ComputeMetricsBranchCombinerResult:
         return self._default_handler(node)
-
-
-@dataclass(frozen=True)
-class OptimizerResult(Generic[SourceDataSetT]):  # noqa: D
-    base_output_node: Optional[BaseOutput[SourceDataSetT]] = None
-    sink_node: Optional[SinkOutput[SourceDataSetT]] = None
-
-    @property
-    def optimized_with_base_output(self) -> bool:  # noqa: D
-        return self.base_output_node is not None
-
-    @property
-    def checked_based_output_node(self) -> bool:  # noqa: D
-        return self.base_output_node
-
-
-class Optimizer(
-    Generic[SourceDataSetT], DataflowPlanNodeVisitor[SourceDataSetT, OptimizerResult[SourceDataSetT]]
-):
-    def __init__(self, other_dag_root_node: BaseOutput[SourceDataSetT]) -> None:  # noqa: D
-        self._node_in_other_dag_to_visit: DataflowPlanNode[SourceDataSetT] = other_dag_root_node
-
-    def _process_parents(
-        self, node: BaseOutput[SourceDataSetT]
-    ) -> OptimizerResult[SourceDataSetT]:  # noqa: D
-        if len(node.parent_nodes) > 1:
-            return OptimizerResult[SourceDataSetT]()
-        parent_node = node.parent_nodes[0]
-        return parent_node.accept(self)
-
-    def visit_source_node(  # noqa: D
-        self, node: ReadSqlSourceNode[SourceDataSetT]
-    ) -> OptimizerResult[SourceDataSetT]:
-        return OptimizerResult[SourceDataSetT]()
-
-    def visit_join_to_base_output_node(  # noqa: D
-        self, node: JoinToBaseOutputNode[SourceDataSetT]
-    ) -> OptimizerResult[SourceDataSetT]:
-        return OptimizerResult[SourceDataSetT]()
-
-    def visit_join_aggregated_measures_by_groupby_columns_node(  # noqa: D
-        self, node: JoinAggregatedMeasuresByGroupByColumnsNode[SourceDataSetT]
-    ) -> OptimizerResult[SourceDataSetT]:
-        return OptimizerResult[SourceDataSetT]()
-
-    def visit_aggregate_measures_node(  # noqa: D
-        self, node: AggregateMeasuresNode[SourceDataSetT]
-    ) -> OptimizerResult[SourceDataSetT]:
-        return OptimizerResult[SourceDataSetT]()
-
-    def visit_compute_metrics_node(  # noqa: D
-        self, node: ComputeMetricsNode[SourceDataSetT]
-    ) -> OptimizerResult[SourceDataSetT]:
-        optimized_parent_result: OptimizerResult = node.parent_node.accept(self)
-        if optimized_parent_result.optimized_with_base_output:
-            return ComputeMetricsNode(
-                parent_node=optimized_parent_result.base_output_node,
-                metric_specs=node.metric_specs,
-            )
-
-        return node
-
-    def visit_order_by_limit_node(  # noqa: D
-        self, node: OrderByLimitNode[SourceDataSetT]
-    ) -> OptimizerResult[SourceDataSetT]:
-        return OptimizerResult[SourceDataSetT]()
-
-    def visit_where_constraint_node(  # noqa: D
-        self, node: WhereConstraintNode[SourceDataSetT]
-    ) -> OptimizerResult[SourceDataSetT]:
-        return OptimizerResult[SourceDataSetT]()
-
-    def visit_write_to_result_dataframe_node(  # noqa: D
-        self, node: WriteToResultDataframeNode[SourceDataSetT]
-    ) -> OptimizerResult[SourceDataSetT]:
-        return OptimizerResult[SourceDataSetT]()
-
-    def visit_write_to_result_table_node(  # noqa: D
-        self, node: WriteToResultTableNode[SourceDataSetT]
-    ) -> OptimizerResult[SourceDataSetT]:
-        return OptimizerResult[SourceDataSetT]()
-
-    def visit_pass_elements_filter_node(  # noqa: D
-        self, node: FilterElementsNode[SourceDataSetT]
-    ) -> OptimizerResult[SourceDataSetT]:
-        return OptimizerResult[SourceDataSetT]()
-
-    def visit_combine_metrics_node(  # noqa: D
-        self, node: CombineMetricsNode[SourceDataSetT]
-    ) -> OptimizerResult[SourceDataSetT]:
-
-        # The parent node of the CombineMetricsNode can be either ComputeMetricsNodes or CombineMetricsNodes
-        optimized_parent_branch = []
-        for parent_branch in node.parent_nodes:
-            result: OptimizerResult = parent_branch.accept(self)
-
-            assert result.sink_node is None, (
-                f"Traversing the parents of of {node.__class__.__name__} should not have produced any "
-                f"{SinkOutput.__class__.__name__} nodes"
-            )
-
-            if result.base_output_node:
-                optimized_parent_branch.append(result.base_output_node)
-            else:
-                optimized_parent_branch.append(parent_branch)
-
-        # Branches in this list can't be combined any further
-        combined_parent_branches: List[BaseOutput[SourceDataSetT]] = []
-
-        """
-        <CombineMetricsNode>
-            <ComputeMetricsNode>
-                <AggregateMeasuresNode>
-                </AggregateMeasuresNode>
-            </ComputeMetricsNode>
-            <ComputeMetricsNode>
-                <AggregateMeasuresNode>
-                </AggregateMeasuresNode>
-            </ComputeMetricsNode>
-        </CombineMetricsNode>
-        """
-
-        for optimized_parent_branch in optimized_parent_branch:
-            new_combined_parent_branches: List[BaseOutput[SourceDataSetT]] = []
-            if len(combined_parent_branches) == 0:
-                combined_parent_branches.append(optimized_parent_branch)
-                continue
-
-            for combined_parent_node in combined_parent_branches:
-                combiner = ComputeMetricsBranchCombiner(left_branch_node=combined_parent_node)
-                combiner_result: ComputeMetricsBranchCombinerResult = optimized_parent_branch.accept(combiner)
-                if combiner_result.combined:
-                    new_combined_parent_branches.append(combiner_result.checked_combined_branch)
-                else:
-                    new_combined_parent_branches.append(optimized_parent_branch)
-
-            combined_parent_branches = new_combined_parent_branches
-        
-        assert len(combined_parent_branches) > 0
-        
-        if len(combined_parent_branches) == 1:
-            return OptimizerResult[SourceDataSetT](base_output_node=combined_parent_branches[0])
-        
-        return OptimizerResult[SourceDataSetT](
-            base_output_node=CombineMetricsNode(
-                parent_nodes=combined_parent_branches
-            )
-        )
-
-    def visit_constrain_time_range_node(  # noqa: D
-        self, node: ConstrainTimeRangeNode[SourceDataSetT]
-    ) -> OptimizerResult[SourceDataSetT]:
-        return OptimizerResult[SourceDataSetT]()
-
-    def visit_join_over_time_range_node(  # noqa: D
-        self, node: JoinOverTimeRangeNode[SourceDataSetT]
-    ) -> OptimizerResult[SourceDataSetT]:
-        return OptimizerResult[SourceDataSetT]()
-
-    def visit_semi_additive_join_node(  # noqa: D
-        self, node: SemiAdditiveJoinNode[SourceDataSetT]
-    ) -> OptimizerResult[SourceDataSetT]:
-        return OptimizerResult[SourceDataSetT]()
-
-    def visit_metric_time_dimension_transform_node(  # noqa: D
-        self, node: MetricTimeDimensionTransformNode[SourceDataSetT]
-    ) -> OptimizerResult[SourceDataSetT]:
-        return OptimizerResult[SourceDataSetT]()
