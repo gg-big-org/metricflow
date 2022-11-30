@@ -45,7 +45,7 @@ class DbtTimestampToDimension(DbtTransformRule):
     def run(dbt_metrics: Tuple[MetricNode, ...], objects: DbtTransformedObjects) -> ModelValidationResults:  # noqa: D
         issues: List[ValidationIssue] = []
         for metric in dbt_metrics:
-            # Creating dimensions only matters if their is a data source (model) to attach them too
+            # Creating dimensions only matters if there is a data source (model) to attach them too
             if metric.model:
                 try:
                     assert_metric_model_name(metric=metric)
