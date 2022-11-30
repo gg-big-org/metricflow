@@ -13,7 +13,6 @@ from metricflow.model.dbt_transformations.dbt_metric_model_to_data_source_rules 
     DbtMapToDataSourceName,
     DbtMapToDataSourceDescription,
     DbtMapDataSourceSqlTable,
-    DbtMapToDataSourceDbtModel,
 )
 from metricflow.model.dbt_transformations.dbt_metric_to_metrics_rules import (
     DbtToMetricName,
@@ -48,7 +47,6 @@ DEFAULT_RULES: Tuple[DbtTransformRule, ...] = (
     DbtMapToDataSourceName(),
     DbtMapToDataSourceDescription(),
     DbtMapDataSourceSqlTable(),
-    DbtMapToDataSourceDbtModel(),
     # Build Metrics
     DbtToMetricName(),
     DbtToMetricDescription(),
