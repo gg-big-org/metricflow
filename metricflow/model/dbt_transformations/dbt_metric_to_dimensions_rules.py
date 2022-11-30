@@ -1,7 +1,7 @@
-from datetime import datetime
 import traceback
 from typing import List, Tuple
 
+from dateutil.parser import parse, ParserError
 from dbt_metadata_client.dbt_metadata_api_schema import MetricNode, MetricFilter
 from metricflow.model.dbt_transformations.dbt_transform_rule import (
     DbtTransformRule,
@@ -79,14 +79,18 @@ class DbtFiltersToDimensions(DbtTransformRule):
         we can check if this is iso datetime parseable to see if it should be
         considered a TIME type dimension
         """
-        try:
-            # filter values which represent date/time of some sort must start
-            # and end with single quotes, so we must remove these
+        # filter values which represent date/time of some sort must start
+        # and end with single quotes
+        if filter_value.startswith("'") and filter_value.endswith("'"):
+            # remove the starting and ending '
             potential_timestamp = filter_value.strip("'")
-            # `fromisoformat` will raise an exception if it can't parse the string
-            datetime.fromisoformat(potential_timestamp)
-            return True
-        except:  # noqa: E722
+            # dateutil.parser.parse will raise a ParseError if it can't parse the string
+            try:
+                parse(potential_timestamp)
+                return True
+            except ParserError:
+                return False
+        else:
             return False
 
     @staticmethod
