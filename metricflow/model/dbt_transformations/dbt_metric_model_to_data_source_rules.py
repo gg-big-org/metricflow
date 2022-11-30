@@ -79,29 +79,3 @@ class DbtMapDataSourceSqlTable(DbtTransformRule):
                     )
 
         return ModelValidationResults.from_issues_sequence(issues=issues)
-
-
-class DbtMapToDataSourceDbtModel(DbtTransformRule):
-    """Rule for mapping dbt metric models to data source dbt models"""
-
-    @staticmethod
-    def run(dbt_metrics: Tuple[MetricNode, ...], objects: DbtTransformedObjects) -> ModelValidationResults:  # noqa: D
-        issues: List[ValidationIssue] = []
-        for metric in dbt_metrics:
-            # Derived metrics don't have models, so skip when model doesn't exist
-            if metric.model:
-                try:
-                    assert_metric_model_name(metric=metric)
-                    assert (
-                        metric.model.database
-                    ), f"Expected a `database` for `{metric.name}` metric's `model`, got `None`"
-                    assert metric.model.schema, f"Expected a `schema` for `{metric.name}` metric's `model`, got `None`"
-                    objects.data_sources[metric.model.name][
-                        "dbt_model"
-                    ] = f"{metric.model.database}.{metric.model.schema}.{metric.model.name}"
-
-                except Exception as e:
-                    issues.append(
-                        ValidationError(message=str(e), extra_detail="".join(traceback.format_tb(e.__traceback__)))
-                    )
-        return ModelValidationResults.from_issues_sequence(issues=issues)
