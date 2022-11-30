@@ -6,7 +6,6 @@ from metricflow.model.dbt_transformations.dbt_metric_model_to_data_source_rules 
     DbtMapToDataSourceName,
     DbtMapToDataSourceDescription,
     DbtMapDataSourceSqlTable,
-    DbtMapToDataSourceDbtModel,
 )
 from metricflow.model.dbt_transformations.dbt_metric_to_metrics_rules import CALC_METHOD_TO_METRIC_TYPE
 from metricflow.model.dbt_transformations.dbt_transform_rule import DbtTransformedObjects, DbtTransformRule
@@ -21,7 +20,6 @@ def test_dbt_metric_model_to_data_source_rules_skip_derived_metrics(  # noqa: D
         DbtMapToDataSourceName(),
         DbtMapToDataSourceDescription(),
         DbtMapDataSourceSqlTable(),
-        DbtMapToDataSourceDbtModel(),
     )
     transformer = DbtTransformer(rules=rules)
     result = transformer.transform(dbt_metrics=derived_metrics)
@@ -127,57 +125,3 @@ def test_dbt_map_data_source_sql_table_issues_when_missing_database(  # noqa: D
     assert (
         issues.has_blocking_issues
     ), f"DbtMapToDataSourceSqlTable didn't raise issues went it should have: {issues.to_pretty_json()}"
-
-
-def test_dbt_map_to_data_source_dbt_model(dbt_metrics: Tuple[MetricNode, ...]) -> None:  # noqa: D
-    objects = DbtTransformedObjects()
-
-    issues = DbtMapToDataSourceDbtModel().run(dbt_metrics=dbt_metrics, objects=objects)
-    assert (
-        not issues.has_blocking_issues
-    ), f"DbtMapToDataSourceDbtModel raised issues went it shouldn't have: {issues.to_pretty_json()}"
-    for dbt_metric in dbt_metrics:
-        if CALC_METHOD_TO_METRIC_TYPE[dbt_metric.calculation_method] != MetricType.DERIVED:
-            assert (
-                objects.data_sources[dbt_metric.model.name]["dbt_model"]
-                == f"{dbt_metric.model.database}.{dbt_metric.model.schema}.{dbt_metric.model.name}"
-            )
-
-
-def test_dbt_map_to_data_source_dbt_model_issues_when_missing_name(  # noqa: D
-    dbt_metrics: Tuple[MetricNode, ...]
-) -> None:
-    objects = DbtTransformedObjects()
-    # remove model name
-    dbt_metrics[0].model.name = None
-
-    issues = DbtMapToDataSourceDbtModel().run(dbt_metrics=dbt_metrics, objects=objects)
-    assert (
-        issues.has_blocking_issues
-    ), f"DbtMapToDataSourceDbtModel didn't raise issues went it should have: {issues.to_pretty_json()}"
-
-
-def test_dbt_map_to_data_source_dbt_model_issues_when_missing_schema(  # noqa: D
-    dbt_metrics: Tuple[MetricNode, ...]
-) -> None:
-    objects = DbtTransformedObjects()
-    # remove model schema
-    dbt_metrics[0].model.schema = None
-
-    issues = DbtMapToDataSourceDbtModel().run(dbt_metrics=dbt_metrics, objects=objects)
-    assert (
-        issues.has_blocking_issues
-    ), f"DbtMapToDataSourceDbtModel didn't raise issues went it should have: {issues.to_pretty_json()}"
-
-
-def test_dbt_map_to_data_source_dbt_model_issues_when_missing_database(  # noqa: D
-    dbt_metrics: Tuple[MetricNode, ...],
-) -> None:
-    objects = DbtTransformedObjects()
-    # remove model database
-    dbt_metrics[0].model.database = None
-
-    issues = DbtMapToDataSourceDbtModel().run(dbt_metrics=dbt_metrics, objects=objects)
-    assert (
-        issues.has_blocking_issues
-    ), f"DbtMapToDataSourceDbtModel didn't raise issues went it should have: {issues.to_pretty_json()}"
