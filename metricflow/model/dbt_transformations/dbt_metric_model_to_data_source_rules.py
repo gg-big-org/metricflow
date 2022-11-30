@@ -2,6 +2,7 @@ import traceback
 from typing import List, Tuple
 
 from dbt_metadata_client.dbt_metadata_api_schema import MetricNode
+from metricflow.dataflow.sql_table import SqlTable
 from metricflow.model.dbt_transformations.dbt_transform_rule import (
     DbtTransformRule,
     DbtTransformedObjects,
@@ -69,9 +70,11 @@ class DbtMapDataSourceSqlTable(DbtTransformRule):
                         metric.model.database
                     ), f"Expected a `database` for `{metric.name}` metric's `model`, got `None`"
                     assert metric.model.schema, f"Expected a `schema` for `{metric.name}` metric's `model`, got `None`"
-                    objects.data_sources[metric.model.name][
-                        "sql_table"
-                    ] = f"{metric.model.database}.{metric.model.schema}.{metric.model.name}"
+                    objects.data_sources[metric.model.name]["sql_table"] = SqlTable(
+                        db_name=metric.model.database,
+                        schema_name=metric.model.schema,
+                        table_name=metric.model.name,
+                    ).sql
 
                 except Exception as e:
                     issues.append(
