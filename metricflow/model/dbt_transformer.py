@@ -84,13 +84,13 @@ class DbtTransformer:
     def transform(self, dbt_metrics: Tuple[MetricNode, ...]) -> DbtTransformationResult:
         """Using a series of rules transforms dbt metrics into a mapped dict representing UserConfiguredModel objects"""
         transformed_objects = DbtTransformedObjects()
-        issues = ModelValidationResults()
+        validation_results = ModelValidationResults()
 
         for rule in self.rules:
             transformation_rule_issues = rule.run(dbt_metrics=dbt_metrics, objects=transformed_objects)
-            issues = ModelValidationResults.merge([issues, transformation_rule_issues])
+            validation_results = ModelValidationResults.merge([validation_results, transformation_rule_issues])
 
-        return DbtTransformationResult(transformed_objects=transformed_objects, issues=issues)
+        return DbtTransformationResult(transformed_objects=transformed_objects, validation_results=validation_results)
 
     def build(self, transformed_objects: DbtTransformedObjects) -> ModelBuildResult:
         """Takes in a map of dicts representing UserConfiguredModel objects, and builds a UserConfiguredModel"""
