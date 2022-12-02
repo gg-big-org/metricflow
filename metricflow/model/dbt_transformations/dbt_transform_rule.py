@@ -39,7 +39,7 @@ class DbtTransformedObjects:  # type: ignore[misc]
 @dataclass
 class DbtTransformationResult:  # noqa: D
     transformed_objects: DbtTransformedObjects
-    issues: ModelValidationResults
+    validation_results: ModelValidationResults
 
 
 def assert_metric_model_name(metric: MetricNode) -> None:
