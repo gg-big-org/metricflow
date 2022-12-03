@@ -152,12 +152,13 @@ class DbtTransformer:
         """Builds a UserConfiguredModel from dbt MetricNodes"""
         transformation_result = self.transform(dbt_metrics=dbt_metrics)
 
-        if transformation_result.issues.has_blocking_issues:
+        if transformation_result.validation_results.has_blocking_issues:
             return ModelBuildResult(
-                model=UserConfiguredModel(data_sources=[], metrics=[]), issues=transformation_result.issues
+                model=UserConfiguredModel(data_sources=[], metrics=[]), issues=transformation_result.validation_results
             )
 
         build_result = self.build(transformed_objects=transformation_result.transformed_objects)
         return ModelBuildResult(
-            build_result.model, ModelValidationResults.merge([transformation_result.issues, build_result.issues])
+            build_result.model,
+            ModelValidationResults.merge([transformation_result.validation_results, build_result.issues]),
         )
