@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from typing import Generic, Optional, List, Sequence
 
 from metricflow.dataflow.dataflow_plan import (
+    AddGeneratedUuidColumnNode,
     SourceDataSetT,
     DataflowPlanNodeVisitor,
     MetricTimeDimensionTransformNode,
@@ -418,6 +419,12 @@ class ComputeMetricsBranchCombiner(
 
     def visit_metric_time_dimension_transform_node(  # noqa: D
         self, node: MetricTimeDimensionTransformNode[SourceDataSetT]
+    ) -> ComputeMetricsBranchCombinerResult:
+        self._log_visit_node_type(node)
+        return self._default_handler(node)
+
+    def visit_add_generated_uuid_column_node(  # noqa: D
+        self, node: AddGeneratedUuidColumnNode[SourceDataSetT]
     ) -> ComputeMetricsBranchCombinerResult:
         self._log_visit_node_type(node)
         return self._default_handler(node)
