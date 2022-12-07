@@ -1,9 +1,7 @@
 -- Join Aggregated Measures with Standard Outputs
--- Pass Only Elements:
---   ['bookings', 'listings']
 -- Compute Metrics via Expressions
 SELECT
-  CAST(subq_13.bookings AS DOUBLE) / CAST(NULLIF(subq_17.listings, 0) AS DOUBLE) AS bookings_per_listing
+  CAST(subq_12.bookings AS DOUBLE) / CAST(NULLIF(subq_16.listings, 0) AS DOUBLE) AS bookings_per_listing
 FROM (
   -- Read Elements From Data Source 'bookings_source'
   -- Metric Time Dimension 'ds'
@@ -16,7 +14,7 @@ FROM (
     -- User Defined SQL Query
     SELECT * FROM ***************************.fct_bookings
   ) bookings_source_src_10001
-) subq_13
+) subq_12
 CROSS JOIN (
   -- Read Elements From Data Source 'listings_latest'
   -- Metric Time Dimension 'ds'
@@ -26,4 +24,4 @@ CROSS JOIN (
   SELECT
     SUM(1) AS listings
   FROM ***************************.dim_listings_latest listings_latest_src_10004
-) subq_17
+) subq_16

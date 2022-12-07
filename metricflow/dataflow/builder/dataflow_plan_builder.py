@@ -658,12 +658,7 @@ class DataflowPlanBuilder(Generic[SqlDataSetT]):
         if len(output_nodes) == 1:
             return output_nodes[0]
         else:
-            return FilterElementsNode(
-                parent_node=JoinAggregatedMeasuresByGroupByColumnsNode(parent_nodes=output_nodes),
-                include_specs=LinkableInstanceSpec.merge(
-                    queried_linkable_specs.as_tuple, tuple(x.post_aggregation_spec for x in metric_input_measure_specs)
-                ),
-            )
+            return JoinAggregatedMeasuresByGroupByColumnsNode(parent_nodes=output_nodes)
 
     def _build_aggregated_measures_from_measure_source_node(
         self,
