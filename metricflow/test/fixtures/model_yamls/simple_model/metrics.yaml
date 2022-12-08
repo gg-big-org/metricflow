@@ -543,4 +543,15 @@ metric:
         alias: instant
       - name: bookings
 ---
-
+metric:
+  name: visit_buy_conversion
+  description: TODO
+  owners:
+    - support@transformdata.io
+  type: conversion
+  type_params:
+    base_measure: visits
+    conversion_measure: buys
+    window: 7 days
+    entity: user
+    calculation: conversion_rate
