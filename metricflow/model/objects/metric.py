@@ -162,6 +162,16 @@ class MetricTypeParams(HashableBaseModel):
         """Return the measure reference, if any, associated with the metric input measure defined as the denominator"""
         return self.denominator.measure_reference if self.denominator else None
 
+    @property
+    def base_measure_reference(self) -> Optional[MeasureReference]:
+        """Returns the measure reference, if any associated with the metric input measure defined as the base for conversions."""
+        return self.base_measure.measure_reference if self.base_measure else None
+
+    @property
+    def conversion_measure_reference(self) -> Optional[MeasureReference]:
+        """Returns the measure reference, if any associated with the metric input measure defined as the conversion."""
+        return self.conversion_measure.measure_reference if self.conversion_measure else None
+
 
 class Metric(HashableBaseModel, ModelWithMetadataParsing):
     """Describes a metric"""
