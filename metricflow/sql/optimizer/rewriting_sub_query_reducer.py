@@ -6,6 +6,7 @@ from typing import List, Optional, Tuple, Sequence
 
 from metricflow.sql.optimizer.sql_query_plan_optimizer import SqlQueryPlanOptimizer
 from metricflow.sql.sql_exprs import (
+    SqlAggregateFunctionExpression,
     SqlColumnReference,
     SqlExpressionTreeLineage,
     SqlExpressionNode,
@@ -15,6 +16,7 @@ from metricflow.sql.sql_exprs import (
     SqlColumnAliasReferenceExpression,
 )
 from metricflow.sql.sql_plan import (
+    SqlJoinType,
     SqlQueryPlanNode,
     SqlQueryPlanNodeVisitor,
     SqlSelectQueryFromClauseNode,
@@ -142,6 +144,33 @@ class SqlRewritingSubQueryReducerVisitor(SqlQueryPlanNodeVisitor[SqlQueryPlanNod
         raise RuntimeError(f"Column alias '{column_alias}' not in SELECT columns: {select_columns}")
 
     @staticmethod
+    def _can_collapse_node_with_cross_join(node: SqlSelectStatementNode) -> bool:
+        """Collapsing a CROSS JOIN can potentially cause issues
+
+        There are no group bys in a CROSS JOIN. This means collapsing the join when there
+        are exprs that requires groupings mixed with exprs that don't could potentially cause issues.
+
+        e.g.
+
+        SELECT a.col, b.col
+        FROM (
+            SELECT MAX(col) AS col FROM foo0
+        ) a CROSS JOIN (
+            SELECT col AS col FROM foo1
+        ) b
+
+        Cannot be reduced to
+
+        SELECT MAX(col), b.col
+        FROM foo0
+        CROSS JOIN foo1 b
+        """
+        for select_column in node.select_columns:
+            if isinstance(select_column.expr, SqlAggregateFunctionExpression):
+                return False
+        return True
+
+    @staticmethod
     def _is_simple_source(node: SqlSelectStatementNode) -> bool:
         """Returns true if the node is simple.
 
@@ -181,6 +210,7 @@ class SqlRewritingSubQueryReducerVisitor(SqlQueryPlanNodeVisitor[SqlQueryPlanNod
                 return False
             if select_column.expr.lineage.contains_column_alias_exprs:
                 return False
+
         return (
             len(node.parent_nodes) <= 1
             and len(node.group_bys) == 0
@@ -441,7 +471,14 @@ class SqlRewritingSubQueryReducerVisitor(SqlQueryPlanNodeVisitor[SqlQueryPlanNod
             join_select_node = join_desc.right_source.as_select_node
 
             # Verifying that it's simple makes it easier to reason about the logic.
-            if not join_select_node or not SqlRewritingSubQueryReducerVisitor._is_simple_source(join_select_node):
+            if (
+                not join_select_node
+                or not SqlRewritingSubQueryReducerVisitor._is_simple_source(join_select_node)
+                or (
+                    join_desc.join_type == SqlJoinType.CROSS_JOIN
+                    and not SqlRewritingSubQueryReducerVisitor._can_collapse_node_with_cross_join(join_select_node)
+                )
+            ):
                 new_join_descs.append(join_desc)
                 continue
 
