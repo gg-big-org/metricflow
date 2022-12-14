@@ -555,3 +555,23 @@ metric:
     metrics:
       - name: trailing_2_months_revenue
         alias: t2mr
+---
+metric:
+  name: "median_booking_value"
+  description: "median booking value"
+  owners:
+    - support@transformdata.io
+  type: measure_proxy
+  type_params:
+    measures:
+      - median_booking_value
+---
+metric:
+  name: "booking_value_p99"
+  description: "p99 booking value"
+  owners:
+    - support@transformdata.io
+  type: measure_proxy
+  type_params:
+    measures:
+      - booking_value_p99
